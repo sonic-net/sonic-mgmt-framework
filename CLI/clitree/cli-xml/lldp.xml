@@ -47,6 +47,102 @@ limitations under the License.
 		fi&#xA;
     </ACTION>
    </COMMAND>
+   <COMMAND name="show lldp statistics" help="Show lldp statistics">
+	 <PARAM
+            name="ifname"
+            help="Interface name"
+	        ptype="STRING"
+	        optional="true"
+           >
+        </PARAM>
+	<ACTION>
+	    if test "${ifname}" = ""; then&#xA;
+            python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py get_openconfig_lldp_lldp_statistics lldp_statistics_show.j2 ${__full_line}&#xA;
+	    else&#xA;
+	        python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py get_openconfig_lldp_lldp_interface_statistics lldp_statistics_show.j2 ${ifname} ${__full_line}&#xA;
+		fi&#xA;
+    </ACTION>
+   </COMMAND>
+   <COMMAND name="show lldp config" help="Show lldp global configuration">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py get_openconfig_lldp_lldp_config lldp_config_show.j2 ${__full_line}</ACTION>
+   </COMMAND>
+   <COMMAND name="show lldp custom-tlv" help="Show advertised custom LLDP TLVs">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py get_openconfig_lldp_lldp_custom_tlvs lldp_custom_tlv_show.j2 ${__full_line}</ACTION>
+   </COMMAND>
+</VIEW>
+<VIEW name="configure-view">
+   <COMMAND name="lldp" help="Link Layer Discovery Protocol configuration"></COMMAND>
+   <COMMAND name="no lldp" help="Negate LLDP configuration"></COMMAND>
+   <COMMAND name="lldp enable" help="Enable LLDP globally">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_lldp_config_enabled True</ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp enable" help="Disable LLDP globally">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_lldp_config_enabled False</ACTION>
+   </COMMAND>
+   <COMMAND name="lldp hello-timer" help="Set the LLDP hello interval">
+         <PARAM name="seconds" help="Hello interval in seconds (5-254)" ptype="LLDP_HELLO_TIMER"></PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_lldp_config_hello_timer ${seconds}</ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp hello-timer" help="Revert the LLDP hello interval to its default">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_lldp_config_hello_timer</ACTION>
+   </COMMAND>
+   <COMMAND name="lldp system-name" help="Set the LLDP system name">
+         <PARAM name="name" help="System name" ptype="STRING"></PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_lldp_config_system_name "${name}"</ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp system-name" help="Revert the LLDP system name to the hostname">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_lldp_config_system_name</ACTION>
+   </COMMAND>
+   <COMMAND name="lldp system-description" help="Set the LLDP system description">
+         <PARAM name="description" help="System description" ptype="STRING"></PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_lldp_config_system_description "${description}"</ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp system-description" help="Revert the LLDP system description to the default">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_lldp_config_system_description</ACTION>
+   </COMMAND>
+   <COMMAND name="lldp suppress-tlv-advertisement" help="Suppress the advertisement of a TLV">
+         <PARAM name="tlv" help="TLV to suppress" ptype="SUBCOMMAND" mode="switch">
+             <PARAM name="management-address" help="Management Address TLV" ptype="SUBCOMMAND" mode="subcommand"></PARAM>
+             <PARAM name="system-capabilities" help="System Capabilities TLV" ptype="SUBCOMMAND" mode="subcommand"></PARAM>
+         </PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_lldp_config_suppress_tlv ${tlv}</ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp suppress-tlv-advertisement" help="Advertise a TLV again">
+         <PARAM name="tlv" help="TLV to advertise" ptype="SUBCOMMAND" mode="switch">
+             <PARAM name="management-address" help="Management Address TLV" ptype="SUBCOMMAND" mode="subcommand"></PARAM>
+             <PARAM name="system-capabilities" help="System Capabilities TLV" ptype="SUBCOMMAND" mode="subcommand"></PARAM>
+         </PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_lldp_config_suppress_tlv ${tlv}</ACTION>
+   </COMMAND>
+   <COMMAND name="lldp management-interface" help="Set Management Address TLV source interface">
+         <PARAM name="ifname" help="Interface name" ptype="IFNAME"></PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_management_interface ${ifname}</ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp management-interface" help="Clear Management Address TLV source interface">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_management_interface</ACTION>
+   </COMMAND>
+   <COMMAND name="lldp custom-tlv" help="Advertise an organizationally specific LLDP TLV">
+         <PARAM name="name" help="TLV name" ptype="STRING"></PARAM>
+         <PARAM name="oui" help="OUI (colon-separated hex)" ptype="STRING"></PARAM>
+         <PARAM name="subtype" help="OUI subtype" ptype="STRING"></PARAM>
+         <PARAM name="value" help="Hex value" ptype="STRING" optional="true"></PARAM>
+         <ACTION>
+             python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_custom_tlv ${name} ${oui} ${subtype} ${value}
+         </ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp custom-tlv" help="Remove an advertised custom LLDP TLV">
+         <PARAM name="name" help="TLV name" ptype="STRING"></PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_custom_tlv ${name}</ACTION>
+   </COMMAND>
+</VIEW>
+<VIEW name="configure-if-view">
+   <!-- In the interface view "lldp enable" applies to the port; the global form is available in configure-view. -->
+   <COMMAND name="lldp enable" help="Enable LLDP on the interface">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_lldp_interface_config_enabled ${iface} True</ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp enable" help="Remove the interface LLDP override so that the port follows the global setting">
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_lldp_interface_config_enabled ${iface}</ACTION>
+   </COMMAND>
 </VIEW>
 </CLISH_MODULE>
 

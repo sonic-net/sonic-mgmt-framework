@@ -1,0 +1,5 @@
+{{'Name'.ljust(20)}}{{'Type'.ljust(8)}}{{'OUI'.ljust(12)}}{{'Subtype'.ljust(10)}}{{'Value'}}
+{{'----------------------------------------------------------------'}}
+{% for row in json_output %}
+{{row['name'].ljust(20)}}{{(row['type']|string).ljust(8)}}{{(row['oui']|string).ljust(12)}}{{(row['oui-subtype']|string).ljust(10)}}{{row['value']}}
+{% endfor %}
