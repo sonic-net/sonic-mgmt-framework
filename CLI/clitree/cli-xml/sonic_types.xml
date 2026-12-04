@@ -231,6 +231,19 @@ limitations under the License.
         />
     <!--=======================================================-->
     <PTYPE
+        name="LLDP_HELLO_TIMER"
+        method="integer"
+        pattern="5..254"
+        help="LLDP hello interval in seconds"
+        />
+    <!--=======================================================-->
+    <PTYPE
+        name="IFNAME"
+        pattern="^[A-Za-z][A-Za-z0-9._/-]{0,31}$"
+        help="Interface name"
+        />
+    <!--=======================================================-->
+    <PTYPE
         name="PASSWORD_STR"
         pattern="[^,]+"
         help="String"
