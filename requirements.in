@@ -1,10 +1,10 @@
 # Preserve the model generator and CLI interpreter contract on Python 3.13.
 pyang==2.7.1
-lxml==6.1.0
+lxml==6.2.1
 Jinja2==3.1.6
 PyYAML==6.0.2
-mmh3==5.2.0
+mmh3==5.3.1
 setuptools==84.2.1
-requests==2.33.0
+requests==2.34.2
 six==1.17.0
 natsort==8.4.0
