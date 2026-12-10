@@ -1,0 +1,8 @@
+{{'Parameter'.ljust(28)}}{{'Value'}}
+{{'------------------------------------------------------------'}}
+{{'Enabled'.ljust(28)}}{{json_output.get('enabled', '-')}}
+{{'Hello-timer'.ljust(28)}}{{json_output.get('hello-timer', '-')}}
+{{'System-name'.ljust(28)}}{{json_output.get('system-name', '-')}}
+{{'System-description'.ljust(28)}}{{json_output.get('system-description', '-')}}
+{{'Management-interface'.ljust(28)}}{{json_output.get('management-interface', '-')}}
+{{'Suppress-TLV'.ljust(28)}}{{(json_output.get('suppress-tlv-advertisement') or [])|join(', ') or '-'}}
