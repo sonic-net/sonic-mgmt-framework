@@ -7,6 +7,7 @@ trigger:
   branches:
     include:
     - master
+    - gh-readonly-queue/master/*
     - 202???
 
 pr:
@@ -19,6 +20,8 @@ variables:
   - name: BUILD_BRANCH
     ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
       value: $(System.PullRequest.TargetBranch)
+    ${{ elseif startsWith(variables['Build.SourceBranch'], 'refs/heads/gh-readonly-queue/master/') }}:
+      value: master
     ${{ else }}:
       value: $(Build.SourceBranchName)
   # Go comes from the sonic-slave container for the target branch and is never
@@ -36,6 +39,7 @@ resources:
 
 stages:
 - stage: Build
+  condition: and(succeeded(), not(startsWith(variables['Build.SourceBranch'], 'refs/heads/gh-readonly-queue/master/')))
   jobs:
   - job:
     displayName: "build"
@@ -144,3 +148,16 @@ stages:
         tools/test/rest-tls.sh
         tools/test/cli.sh -c 'exit'
       displayName: "KLISH Sanity Test"
+
+- stage: MergeQueue
+  dependsOn: []
+  condition: startsWith(variables['Build.SourceBranch'], 'refs/heads/gh-readonly-queue/master/')
+  jobs:
+  - job: MergeQueue
+    displayName: Merge queue acknowledgement
+    pool: server
+    timeoutInMinutes: 5
+    steps:
+    - task: Delay@1
+      inputs:
+        delayForMinutes: '0'
