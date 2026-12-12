@@ -76,6 +76,20 @@ stages:
           target/python-wheels/trixie/sonic_yang_models*.whl
       displayName: "Download sonic buildimage"
 
+    - task: DownloadPipelineArtifact@2
+      inputs:
+        source: specific
+        project: build
+        pipeline: '9'
+        runVersion: latestFromBranch
+        runBranch: refs/heads/$(BUILD_BRANCH)
+        artifact: sonic-swss-common-trixie
+        patterns: |
+          libswsscommon_*.deb
+          libswsscommon-dev_*.deb
+        targetPath: $(Pipeline.Workspace)/target/debs/trixie
+      displayName: "Download swss-common Trixie packages"
+
     - script: |
         # REDIS
         sudo apt-get update
@@ -109,6 +123,14 @@ stages:
             sudo pip3 install --no-cache-dir -r python3_requirements.txt
 
       displayName: "Install dependency"
+
+    - script: |
+        set -e
+        sudo apt-get install -y libnl-nf-3-200
+        sudo dpkg -i ../target/debs/trixie/libswsscommon_*.deb \
+                     ../target/debs/trixie/libswsscommon-dev_*.deb
+        sudo apt-get check
+      displayName: "Install native Redis SDK dependencies"
 
     - script: |
         sudo pip3 install ../target/python-wheels/trixie/sonic_yang_models*.whl
