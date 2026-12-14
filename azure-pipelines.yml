@@ -71,6 +71,13 @@ stages:
           target/debs/trixie/python3-libyang_*.deb
           target/debs/trixie/libswsscommon_*.deb
           target/debs/trixie/libswsscommon-dev_*.deb
+          target/debs/trixie/libnl-3-200_*.deb
+          target/debs/trixie/libnl-3-dev_*.deb
+          target/debs/trixie/libnl-genl-3-200_*.deb
+          target/debs/trixie/libnl-genl-3-dev_*.deb
+          target/debs/trixie/libnl-route-3-200_*.deb
+          target/debs/trixie/libnl-route-3-dev_*.deb
+          target/debs/trixie/libnl-nf-3-200_*.deb
           target/python-wheels/trixie/sonic_yang_models*.whl
       displayName: "Download sonic buildimage"
 
@@ -85,12 +92,21 @@ stages:
         sudo sed -ri 's/redis-server.sock/redis.sock/' /etc/redis/redis.conf
         sudo service redis-server start
 
-        # Install native libraries together so APT resolves runtime dependencies.
-        sudo apt-get install -y ../target/debs/trixie/libyang3_*.deb \
+        # SWSS needs SONiC's versioned libnl symbols, not Debian's libnl build.
+        # Replace the matching development packages too to preserve exact-version dependencies.
+        sudo apt-get install -y --allow-downgrades \
+                                ../target/debs/trixie/libyang3_*.deb \
                                 ../target/debs/trixie/libyang-dev_3*.deb \
                                 ../target/debs/trixie/python3-libyang_*.deb \
                                 ../target/debs/trixie/libswsscommon_*.deb \
-                                ../target/debs/trixie/libswsscommon-dev_*.deb
+                                ../target/debs/trixie/libswsscommon-dev_*.deb \
+                                ../target/debs/trixie/libnl-3-200_*.deb \
+                                ../target/debs/trixie/libnl-3-dev_*.deb \
+                                ../target/debs/trixie/libnl-genl-3-200_*.deb \
+                                ../target/debs/trixie/libnl-genl-3-dev_*.deb \
+                                ../target/debs/trixie/libnl-route-3-200_*.deb \
+                                ../target/debs/trixie/libnl-route-3-dev_*.deb \
+                                ../target/debs/trixie/libnl-nf-3-200_*.deb
 
         # Install from "requirement" files in sonic-mgmt-framework/tools/test directory.
         pushd sonic-mgmt-framework/tools/test
