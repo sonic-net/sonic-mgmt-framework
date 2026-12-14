@@ -4,21 +4,8 @@ load("@rules_python//python:py_test.bzl", "py_test")
 package(default_visibility = ["//visibility:private"])
 
 py_binary(
-    name = "extract_pyang",
-    srcs = ["extract_pyang.py"],
-)
-
-genrule(
-    name = "pyang_script",
-    srcs = ["@framework_pip//pyang:whl"],
-    outs = ["pyang_cli.py"],
-    cmd = "$(execpath :extract_pyang) $(execpath @framework_pip//pyang:whl) $@",
-    tools = [":extract_pyang"],
-)
-
-py_binary(
     name = "pyang",
-    srcs = [":pyang_script"],
+    srcs = ["pyang_cli.py"],
     main = "pyang_cli.py",
     visibility = ["//visibility:public"],
     deps = [
