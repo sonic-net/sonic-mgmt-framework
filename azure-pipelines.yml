@@ -7,6 +7,7 @@ trigger:
   branches:
     include:
     - master
+    - gh-readonly-queue/master/*
     - 202???
 
 pr:
@@ -19,6 +20,8 @@ variables:
   - name: BUILD_BRANCH
     ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
       value: $(System.PullRequest.TargetBranch)
+    ${{ elseif startsWith(variables['Build.SourceBranch'], 'refs/heads/gh-readonly-queue/master/') }}:
+      value: master
     ${{ else }}:
       value: $(Build.SourceBranchName)
   # Go comes from the sonic-slave container for the target branch and is never
@@ -36,6 +39,7 @@ resources:
 
 stages:
 - stage: Build
+  condition: and(succeeded(), not(startsWith(variables['Build.SourceBranch'], 'refs/heads/gh-readonly-queue/master/')))
   jobs:
   - job:
     displayName: "build"
@@ -66,17 +70,24 @@ stages:
         runVersion: 'latestFromBranch'
         runBranch: 'refs/heads/$(BUILD_BRANCH)'
         patterns: |
-          target/debs/trixie/libpcre3_*.deb
-          target/debs/trixie/libpcre16-3_*.deb
-          target/debs/trixie/libpcre32-3_*.deb
-          target/debs/trixie/libpcrecpp0v5_*.deb
           target/debs/trixie/libyang3_*.deb
           target/debs/trixie/libyang-dev_3*.deb
           target/debs/trixie/python3-libyang_*.deb
+          target/debs/trixie/libswsscommon_*.deb
+          target/debs/trixie/libswsscommon-dev_*.deb
+          target/debs/trixie/libnl-3-200_*.deb
+          target/debs/trixie/libnl-3-dev_*.deb
+          target/debs/trixie/libnl-genl-3-200_*.deb
+          target/debs/trixie/libnl-genl-3-dev_*.deb
+          target/debs/trixie/libnl-route-3-200_*.deb
+          target/debs/trixie/libnl-route-3-dev_*.deb
+          target/debs/trixie/libnl-nf-3-200_*.deb
           target/python-wheels/trixie/sonic_yang_models*.whl
       displayName: "Download sonic buildimage"
 
     - script: |
+        set -eo pipefail
+
         # REDIS
         sudo apt-get update
         sudo apt-get install -y redis-server
@@ -85,16 +96,21 @@ stages:
         sudo sed -ri 's/redis-server.sock/redis.sock/' /etc/redis/redis.conf
         sudo service redis-server start
 
-        # LIBPCRE3 (not in Trixie repos, required by libyang3)
-        sudo dpkg -i ../target/debs/trixie/libpcre3_*.deb \
-                     ../target/debs/trixie/libpcre16-3_*.deb \
-                     ../target/debs/trixie/libpcre32-3_*.deb \
-                     ../target/debs/trixie/libpcrecpp0v5_*.deb
-
-        # LIBYANG
-        sudo dpkg -i ../target/debs/trixie/libyang3_*.deb \
-                     ../target/debs/trixie/libyang-dev_3*.deb \
-                     ../target/debs/trixie/python3-libyang_*.deb
+        # SWSS needs SONiC's versioned libnl symbols, not Debian's libnl build.
+        # Replace the matching development packages too to preserve exact-version dependencies.
+        sudo apt-get install -y --allow-downgrades \
+                                ../target/debs/trixie/libyang3_*.deb \
+                                ../target/debs/trixie/libyang-dev_3*.deb \
+                                ../target/debs/trixie/python3-libyang_*.deb \
+                                ../target/debs/trixie/libswsscommon_*.deb \
+                                ../target/debs/trixie/libswsscommon-dev_*.deb \
+                                ../target/debs/trixie/libnl-3-200_*.deb \
+                                ../target/debs/trixie/libnl-3-dev_*.deb \
+                                ../target/debs/trixie/libnl-genl-3-200_*.deb \
+                                ../target/debs/trixie/libnl-genl-3-dev_*.deb \
+                                ../target/debs/trixie/libnl-route-3-200_*.deb \
+                                ../target/debs/trixie/libnl-route-3-dev_*.deb \
+                                ../target/debs/trixie/libnl-nf-3-200_*.deb
 
         # Install from "requirement" files in sonic-mgmt-framework/tools/test directory.
         pushd sonic-mgmt-framework/tools/test
@@ -144,3 +160,16 @@ stages:
         tools/test/rest-tls.sh
         tools/test/cli.sh -c 'exit'
       displayName: "KLISH Sanity Test"
+
+- stage: MergeQueue
+  dependsOn: []
+  condition: startsWith(variables['Build.SourceBranch'], 'refs/heads/gh-readonly-queue/master/')
+  jobs:
+  - job: MergeQueue
+    displayName: Merge queue acknowledgement
+    pool: server
+    timeoutInMinutes: 5
+    steps:
+    - task: Delay@1
+      inputs:
+        delayForMinutes: '0'
