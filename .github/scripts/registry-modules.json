@@ -1,0 +1,23 @@
+{
+  "sonic-mgmt-framework": {
+    "repository": "sonic-net/sonic-mgmt-framework",
+    "branch": "master",
+    "workflow": ".github/workflows/bazel.yml",
+    "adapter": "reviewed",
+    "architectures": [
+      "amd64"
+    ],
+    "legacy_repository": "securely1g/sonic-mgmt-framework",
+    "mode": "patched",
+    "patches": [
+      "0001-normalize-klish-patches.patch",
+      "0002-native-cli.patch",
+      "0003-module-and-consumer.patch",
+      "0004-arm64-targets-and-package-contract.patch"
+    ],
+    "overlay": [
+      "CLI/bazel/klish.BUILD.bazel",
+      "CLI/bazel/klish_config.h.in"
+    ]
+  }
+}
