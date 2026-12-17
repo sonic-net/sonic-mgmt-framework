@@ -1,0 +1,7 @@
+{{'------------------------------------------------------------------------------------------------------'}}
+{{'Interface'.ljust(16)}}{{'Transmitted'.ljust(14)}}{{'Received'.ljust(14)}}{{'Discarded'.ljust(14)}}{{'Unrecognized'.ljust(16)}}{{'Ageout'.ljust(10)}}{{'Inserted'}}
+{{'------------------------------------------------------------------------------------------------------'}}
+{% for row in json_output %}
+{{row['name'].ljust(16)}}{{(row['frame-out']|string).ljust(14)}}{{(row['frame-in']|string).ljust(14)}}{{(row['frame-discard']|string).ljust(14)}}{{(row['tlv-unknown']|string).ljust(16)}}{{(row['aged-out']|string).ljust(10)}}{{row['tlv-accepted']|string}}
+{% endfor %}
+{{'------------------------------------------------------------------------------------------------------'}}
