@@ -163,6 +163,7 @@ func scanColonFile(path string, fn func([]string) bool) error {
 type CRLChecker struct {
 	issuer     []byte
 	revoked    map[string]struct{}
+	thisUpdate time.Time
 	nextUpdate time.Time
 }
 
@@ -199,13 +200,18 @@ func LoadCRLChecker(crlFile, caFile string) (*CRLChecker, error) {
 		return nil, fmt.Errorf("%s is not signed by a CA in %s", crlFile, caFile)
 	}
 
-	if !crl.NextUpdate.IsZero() && time.Now().After(crl.NextUpdate) {
+	now := time.Now()
+	if now.Before(crl.ThisUpdate) {
+		return nil, fmt.Errorf("%s is not valid until %v", crlFile, crl.ThisUpdate)
+	}
+	if !crl.NextUpdate.IsZero() && !now.Before(crl.NextUpdate) {
 		return nil, fmt.Errorf("%s expired at %v", crlFile, crl.NextUpdate)
 	}
 
 	c := &CRLChecker{
 		issuer:     crl.RawIssuer,
 		revoked:    make(map[string]struct{}),
+		thisUpdate: crl.ThisUpdate,
 		nextUpdate: crl.NextUpdate,
 	}
 	for _, rc := range crl.RevokedCertificates {
@@ -217,7 +223,11 @@ func LoadCRLChecker(crlFile, caFile string) (*CRLChecker, error) {
 
 // VerifyPeerCertificate can be used as tls.Config.VerifyPeerCertificate.
 func (c *CRLChecker) VerifyPeerCertificate(_ [][]byte, verifiedChains [][]*x509.Certificate) error {
-	if !c.nextUpdate.IsZero() && time.Now().After(c.nextUpdate) {
+	now := time.Now()
+	if now.Before(c.thisUpdate) {
+		return fmt.Errorf("CRL is not valid until %v", c.thisUpdate)
+	}
+	if !c.nextUpdate.IsZero() && !now.Before(c.nextUpdate) {
 		return fmt.Errorf("CRL expired at %v", c.nextUpdate)
 	}
 	for _, chain := range verifiedChains {

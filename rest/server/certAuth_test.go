@@ -220,13 +220,18 @@ func (ca *testCA) crl(t *testing.T, serials ...int64) []byte {
 
 func (ca *testCA) crlUntil(t *testing.T, next time.Time, serials ...int64) []byte {
 	t.Helper()
+	return ca.crlWithTimes(t, time.Now().Add(-time.Hour), next, serials...)
+}
+
+func (ca *testCA) crlWithTimes(t *testing.T, this, next time.Time, serials ...int64) []byte {
+	t.Helper()
 	var revoked []pkix.RevokedCertificate
 	for _, s := range serials {
 		revoked = append(revoked, pkix.RevokedCertificate{SerialNumber: big.NewInt(s), RevocationTime: time.Now()})
 	}
 	der, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{
 		Number:              big.NewInt(1),
-		ThisUpdate:          time.Now().Add(-time.Hour),
+		ThisUpdate:          this,
 		NextUpdate:          next,
 		RevokedCertificates: revoked,
 	}, ca.cert, ca.key)
@@ -311,6 +316,34 @@ func TestLoadCRLCheckerRejectsExpiredCRL(t *testing.T) {
 	checker.nextUpdate = time.Now().Add(-time.Second)
 	if err := checker.VerifyPeerCertificate(nil, [][]*x509.Certificate{{good, ca.cert}}); err == nil {
 		t.Error("client accepted after the CRL expired")
+	}
+}
+
+func TestCRLCheckerRejectsNotYetValidCRL(t *testing.T) {
+	dir := t.TempDir()
+	ca := newTestCA(t, "TESTCA")
+	good, _ := ca.issue(t, "admin", 10, x509.ExtKeyUsageClientAuth)
+
+	caFile := filepath.Join(dir, "ca.pem")
+	writeFile(t, caFile, certPEM(ca.cert))
+
+	crlFile := filepath.Join(dir, "future.crl")
+	thisUpdate := time.Now().Add(time.Hour).Truncate(time.Second)
+	writeFile(t, crlFile, ca.crlWithTimes(t, thisUpdate, thisUpdate.Add(time.Hour)))
+	if _, err := LoadCRLChecker(crlFile, caFile); err == nil {
+		t.Fatal("CRL with future ThisUpdate was accepted")
+	}
+
+	// A clock adjustment after loading must also keep a not-yet-valid CRL
+	// from authorizing client certificates.
+	writeFile(t, crlFile, ca.crl(t))
+	checker, err := LoadCRLChecker(crlFile, caFile)
+	if err != nil {
+		t.Fatalf("LoadCRLChecker: %v", err)
+	}
+	checker.thisUpdate = time.Now().Add(time.Minute)
+	if err := checker.VerifyPeerCertificate(nil, [][]*x509.Certificate{{good, ca.cert}}); err == nil {
+		t.Error("client accepted while the CRL is not yet valid")
 	}
 }
 
