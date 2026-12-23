@@ -18,13 +18,23 @@ export KLISH_CLI_USER=$CLI_USER
 # The REST server may require HTTP basic authentication (REST_SERVER
 # client_auth "user"). Then ask for the CLI user's password once per session,
 # check it, and hand it to the actioners in the environment, not on disk.
+# A server that cannot be reached before any password is asked for does not
+# stop the CLI (CLI-local commands still work); once a password has been
+# entered, only a successful check starts it.
 if [ -n "$CLI_USER" ] && [ -t 0 ]; then
     python3 $SONIC_CLI_ROOT/cli_client.py --auth-status
     rc=$?
+    if [ $rc -eq 1 ]; then
+        echo "%Warning: Could not connect to Management REST Server" >&2
+    fi
     tries=0
     while [ $rc -eq 2 ] && [ $tries -lt 3 ]; do
         [ $tries -gt 0 ] && echo "%Error: authentication failed" >&2
-        read -r -s -p "Password for $CLI_USER: " SONIC_CLI_PASSWORD
+        # IFS= keeps leading and trailing whitespace; EOF (Ctrl-D) cancels.
+        if ! IFS= read -r -s -p "Password for $CLI_USER: " SONIC_CLI_PASSWORD; then
+            echo
+            exit 1
+        fi
         echo
         export SONIC_CLI_PASSWORD
         python3 $SONIC_CLI_ROOT/cli_client.py --auth-status
@@ -33,6 +43,10 @@ if [ -n "$CLI_USER" ] && [ -t 0 ]; then
     done
     if [ $rc -eq 2 ]; then
         echo "%Error: authentication failed" >&2
+        exit 1
+    fi
+    if [ $rc -ne 0 ] && [ $tries -gt 0 ]; then
+        echo "%Error: Could not connect to Management REST Server" >&2
         exit 1
     fi
 fi

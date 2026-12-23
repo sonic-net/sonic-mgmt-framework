@@ -31,6 +31,10 @@ from cli_log import log_info, log_warning
 
 REST_API_CA_CERT = 'REST_API_CA_CERT'
 
+# Deadline (connect, read) in seconds for the clish_start authentication probe.
+# The read time covers the REST server's SSH/PAM check of the password.
+AUTH_PROBE_TIMEOUT = (3, 10)
+
 
 def _is_loopback_endpoint(url):
     try:
@@ -58,10 +62,14 @@ class ApiClient(object):
     # REST server with client authentication (REST_SERVER client_auth
     # "user"): HTTP basic authentication as the CLI user. clish_start asks
     # for the password once per CLI session and passes it in the environment.
+    # Bytes, not str: Requests would encode str credentials as Latin-1, so
+    # pass the bytes exactly as read from the terminal.
     if os.getenv('CLI_USER') and os.getenv('SONIC_CLI_PASSWORD') is not None:
-        __session.auth = (os.getenv('CLI_USER'), os.getenv('SONIC_CLI_PASSWORD'))
+        __session.auth = (os.environb[b'CLI_USER'],
+                          os.environb[b'SONIC_CLI_PASSWORD'])
 
-    def request(self, method, path, data=None, headers={}, query=None, response_type=None):
+    def request(self, method, path, data=None, headers={}, query=None, response_type=None,
+                timeout=None):
 
         url = "{0}{1}".format(ApiClient.__api_root, path)
 
@@ -96,7 +104,8 @@ class ApiClient(object):
                     headers=req_headers,
                     data=body,
                     params=query,
-                    verify=verify)
+                    verify=verify,
+                    timeout=timeout)
 
             return Response(r, response_type)
 
@@ -108,13 +117,17 @@ class ApiClient(object):
 
     def auth_status(self):
         """Tells clish_start whether the REST server accepts this client:
-        0 when it does (no client authentication, or valid credentials),
-        2 when it asks for credentials or rejects them, 1 when it cannot
-        be reached."""
-        r = self.request("GET", "/.well-known/host-meta")
-        if r.status_code == 0:
-            return 1
-        return 2 if r.status_code == 401 else 0
+        0 only for the expected host-meta response (no client
+        authentication, or valid credentials), 2 when it asks for
+        credentials or rejects them, 1 for anything else: unreachable, no
+        reply within AUTH_PROBE_TIMEOUT, or an unexpected response."""
+        r = self.request("GET", "/.well-known/host-meta", timeout=AUTH_PROBE_TIMEOUT)
+        if r.status_code == 401:
+            return 2
+        if r.status_code == 200 and r.response.headers.get(
+                'Content-Type', '').startswith('application/xrd+xml'):
+            return 0
+        return 1
 
     def post(self, path, data={}, response_type=None):
         return self.request("POST", path, data, response_type=response_type)
