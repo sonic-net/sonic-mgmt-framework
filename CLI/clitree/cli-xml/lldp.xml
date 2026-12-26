@@ -66,7 +66,7 @@ limitations under the License.
    <COMMAND name="show lldp config" help="Show lldp global configuration">
          <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py get_openconfig_lldp_lldp_config lldp_config_show.j2 ${__full_line}</ACTION>
    </COMMAND>
-   <COMMAND name="show lldp custom-tlv" help="Show advertised custom LLDP TLVs">
+   <COMMAND name="show lldp custom-tlv" help="Show custom LLDP TLVs and where they are advertised">
          <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py get_openconfig_lldp_lldp_custom_tlvs lldp_custom_tlv_show.j2 ${__full_line}</ACTION>
    </COMMAND>
 </VIEW>
@@ -121,7 +121,7 @@ limitations under the License.
    <COMMAND name="no lldp management-interface" help="Clear Management Address TLV source interface">
          <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_management_interface</ACTION>
    </COMMAND>
-   <COMMAND name="lldp custom-tlv" help="Advertise an organizationally specific LLDP TLV">
+   <COMMAND name="lldp custom-tlv" help="Define an organizationally specific LLDP TLV">
          <PARAM name="name" help="TLV name" ptype="STRING"></PARAM>
          <PARAM name="oui" help="OUI (colon-separated hex)" ptype="STRING"></PARAM>
          <PARAM name="subtype" help="OUI subtype" ptype="STRING"></PARAM>
@@ -130,9 +130,17 @@ limitations under the License.
              python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_custom_tlv ${name} ${oui} ${subtype} ${value}
          </ACTION>
    </COMMAND>
-   <COMMAND name="no lldp custom-tlv" help="Remove an advertised custom LLDP TLV">
+   <COMMAND name="no lldp custom-tlv" help="Delete a custom LLDP TLV definition">
          <PARAM name="name" help="TLV name" ptype="STRING"></PARAM>
          <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_custom_tlv ${name}</ACTION>
+   </COMMAND>
+   <COMMAND name="lldp custom-tlv-apply" help="Advertise a defined custom TLV on all ports">
+         <PARAM name="name" help="TLV name" ptype="STRING"></PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_sonic_lldp_global_custom_tlv ${name}</ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp custom-tlv-apply" help="Stop advertising a custom TLV on all ports">
+         <PARAM name="name" help="TLV name" ptype="STRING"></PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_sonic_lldp_global_custom_tlv ${name}</ACTION>
    </COMMAND>
 </VIEW>
 <VIEW name="configure-if-view">
@@ -142,6 +150,14 @@ limitations under the License.
    </COMMAND>
    <COMMAND name="no lldp enable" help="Remove the interface LLDP override so that the port follows the global setting">
          <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_lldp_interface_config_enabled ${iface}</ACTION>
+   </COMMAND>
+   <COMMAND name="lldp custom-tlv-apply" help="Advertise a defined custom TLV on the interface">
+         <PARAM name="name" help="TLV name" ptype="STRING"></PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py patch_openconfig_lldp_lldp_interface_config_custom_tlv ${iface} ${name}</ACTION>
+   </COMMAND>
+   <COMMAND name="no lldp custom-tlv-apply" help="Stop advertising a custom TLV selected on the interface">
+         <PARAM name="name" help="TLV name" ptype="STRING"></PARAM>
+         <ACTION> python3 $SONIC_CLI_ROOT/sonic-cli-lldp.py delete_openconfig_lldp_lldp_interface_config_custom_tlv ${iface} ${name}</ACTION>
    </COMMAND>
 </VIEW>
 </CLISH_MODULE>

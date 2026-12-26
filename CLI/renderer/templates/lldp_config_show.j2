@@ -6,3 +6,4 @@
 {{'System-description'.ljust(28)}}{{json_output.get('system-description', '-')}}
 {{'Management-interface'.ljust(28)}}{{json_output.get('management-interface', '-')}}
 {{'Suppress-TLV'.ljust(28)}}{{(json_output.get('suppress-tlv-advertisement') or [])|join(', ') or '-'}}
+{{'Custom-TLVs'.ljust(28)}}{{(json_output.get('custom-tlv-names') or [])|join(', ') or '-'}}

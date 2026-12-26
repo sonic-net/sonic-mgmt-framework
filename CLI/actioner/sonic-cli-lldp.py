@@ -121,8 +121,33 @@ def show_lldp_config(template):
     if not cfg:
         print("No LLDP configuration found")
         return 0
+    selected = _global_custom_tlv_names()
+    if selected:
+        cfg["custom-tlv-names"] = selected
     show_cli_output(template, cfg)
     return 0
+
+
+# OpenConfig has no leaf selecting a custom TLV for every port, so the global
+# selection goes through the SONiC model of LLDP|GLOBAL.
+_GLOBAL_CUSTOM_TLV_PATH = "/restconf/data/sonic-lldp:sonic-lldp/LLDP/GLOBAL/custom_tlv_names"
+
+
+def _global_custom_tlv_names():
+    resp = ApiClient().get(Path(_GLOBAL_CUSTOM_TLV_PATH))
+    if not resp.ok() or not resp.content:
+        return []
+    return list(resp.content.get("sonic-lldp:custom_tlv_names") or [])
+
+
+def _custom_tlv_advertised_on():
+    """Map a custom TLV name to the ports that select it"""
+    ports = {}
+    resp = ApiClient().get(Path("/restconf/data/openconfig-lldp:lldp/interfaces"))
+    for iface in natsorted(_oc_interfaces(resp), key=lambda x: x.get("name", "")):
+        for name in (iface.get("config") or {}).get("custom-tlv-names") or []:
+            ports.setdefault(name, []).append(iface.get("name"))
+    return ports
 
 
 def _hex_to_b64(value):
@@ -164,6 +189,8 @@ def show_lldp_custom_tlvs(template):
     content = resp.content or {}
     container = content.get("openconfig-lldp:custom-tlvs") or {}
     tlvs = container.get("tlv") or []
+    global_names = _global_custom_tlv_names() if tlvs else []
+    port_names = _custom_tlv_advertised_on() if tlvs else {}
     rows = []
     for tlv in tlvs:
         cfg = tlv.get("config") or tlv.get("state") or {}
@@ -174,6 +201,9 @@ def show_lldp_custom_tlvs(template):
             "oui-subtype": cfg.get("oui-subtype", ""),
             "value": _oc_value_to_hex(cfg.get("value", "")),
         })
+        name = rows[-1]["name"]
+        rows[-1]["advertised-on"] = ("all ports" if name in global_names
+                                     else ", ".join(port_names.get(name, [])) or "-")
     if not rows:
         print("No LLDP custom TLVs configured")
         return 0
@@ -203,19 +233,66 @@ def delete_management_interface():
 
 
 def patch_custom_tlv(name, oui, subtype, value=""):
-    path = Path("/restconf/data/openconfig-lldp:lldp/custom-tlvs/tlv={name}/config", name=name)
-    body = {
-        "openconfig-lldp:config": {
-            "name": name,
-            "oui": oui,
-            "oui-subtype": str(subtype),
-            "type": 127,
-        }
+    """Define a custom TLV, or overwrite the one with the same name"""
+    config = {
+        "name": name,
+        "oui": oui,
+        "oui-subtype": str(subtype),
+        "type": 127,
     }
     encoded = _hex_to_b64(value)
+    if value and not encoded:
+        print("Error: Value must be a hex string")
+        return 1
     if encoded:
-        body["openconfig-lldp:config"]["value"] = encoded
-    resp = ApiClient().put(path, body)
+        config["value"] = encoded
+    client = ApiClient()
+    # POST on the list creates the entry or merges into an existing one.
+    resp = client.post(Path("/restconf/data/openconfig-lldp:lldp/custom-tlvs"),
+                       {"openconfig-lldp:tlv": [{"name": name, "config": config}]})
+    if resp.ok() and not encoded:
+        # Drop the value left over from an earlier definition.
+        resp = client.delete(Path(
+            "/restconf/data/openconfig-lldp:lldp/custom-tlvs/tlv={name}/config/value", name=name))
+    if not resp.ok():
+        print(resp.error_message())
+        return 1
+    return 0
+
+
+def _interface_custom_tlv_path(ifname):
+    return Path("/restconf/data/openconfig-lldp:lldp/interfaces/interface={name}/config/custom-tlv-names",
+                name=ifname)
+
+
+def apply_global_custom_tlv(name):
+    resp = ApiClient().patch(Path(_GLOBAL_CUSTOM_TLV_PATH), {"sonic-lldp:custom_tlv_names": [name]})
+    if not resp.ok():
+        print(resp.error_message())
+        return 1
+    return 0
+
+
+def remove_global_custom_tlv(name):
+    resp = ApiClient().delete(Path(_GLOBAL_CUSTOM_TLV_PATH + "={name}", name=name), ignore404=True)
+    if not resp.ok():
+        print(resp.error_message())
+        return 1
+    return 0
+
+
+def apply_interface_custom_tlv(ifname, name):
+    resp = ApiClient().patch(_interface_custom_tlv_path(ifname),
+                             {"openconfig-lldp:custom-tlv-names": [name]})
+    if not resp.ok():
+        print(resp.error_message())
+        return 1
+    return 0
+
+
+def remove_interface_custom_tlv(ifname, name):
+    path = Path(_interface_custom_tlv_path(ifname).path + "={name}", name=name)
+    resp = ApiClient().delete(path, ignore404=True)
     if not resp.ok():
         print(resp.error_message())
         return 1
@@ -376,6 +453,22 @@ class Handlers:
     @staticmethod
     def delete_openconfig_lldp_custom_tlv(name, *args):
         return delete_custom_tlv(name)
+
+    @staticmethod
+    def patch_sonic_lldp_global_custom_tlv(name, *args):
+        return apply_global_custom_tlv(name)
+
+    @staticmethod
+    def delete_sonic_lldp_global_custom_tlv(name, *args):
+        return remove_global_custom_tlv(name)
+
+    @staticmethod
+    def patch_openconfig_lldp_lldp_interface_config_custom_tlv(ifname, name, *args):
+        return apply_interface_custom_tlv(ifname, name)
+
+    @staticmethod
+    def delete_openconfig_lldp_lldp_interface_config_custom_tlv(ifname, name, *args):
+        return remove_interface_custom_tlv(ifname, name)
 
     @staticmethod
     def patch_openconfig_lldp_lldp_config_enabled(enabled, *args):
